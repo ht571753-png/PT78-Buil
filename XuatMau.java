@@ -67,7 +67,7 @@ public final class XuatMau {
                         else if (c >= 13 && c <= 16)
                             t = (String) call(a, "effectiveQuarterRatingSymbol",
                                     new Class<?>[]{JSONObject.class, String.class, int.class},
-                                    d, new String[]{"QI","QII","QIII","QIV"}[c - 13], y - 1 + k);
+                                    d, String.valueOf(y - 1 + k), c - 12);
                         else if (k == 1) t = "";
                         cell(rows, c, r + k, t, c == 1 || c == 2 || c == 3 ? 3 : 2);
                     }
