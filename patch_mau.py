@@ -25,6 +25,11 @@ for name, sig, call, args in (
         + "(Landroid/app/Activity;Landroid/net/Uri;" + args + ")V\n\n    return-void\n.end method", s, flags=re.S)
     assert n == 1, "khong thay " + name
 open(f[0], "w", encoding="utf-8").write(s)
+# Nhac ky luat: goi khi mo ung dung
+s, n = re.subn(r"(\.method [^\n]*?onCreate\(Landroid/os/Bundle;\)V\n\s*\.(?:locals|registers) \d+\n)",
+    lambda m: m[1] + "\n    invoke-static/range {p0 .. p0}, Lvn/pt78/offline/pro/NhacKyLuat;->khoiDong(Landroid/app/Activity;)V\n", s)
+assert n == 1, "khong thay onCreate"
+open(f[0], "w", encoding="utf-8").write(s)
 y = os.path.join(app, "apktool.yml")
 t = open(y).read()
 t, a = re.subn(r"versionCode: .*", "versionCode: 7", t)
