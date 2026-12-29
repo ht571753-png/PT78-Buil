@@ -59,23 +59,30 @@ public final class XuatMau {
                     first(d, "thong_tin_khac"),
                     first(d, "plqc") + "\n" + (end == null ? "" : new SimpleDateFormat("dd/MM/yyyy", Locale.US).format(end))
                 };
-                for (int k = 0; k < 2; k++) {
-                    rows.append("<row r=\"").append(r + k).append("\" ht=\"30\" customHeight=\"1\">");
+                // Cac nam: tu nam nhap trai den nay (thang 12 tinh them quy 1 nam sau), toi thieu 2 dong
+                int last = now.get(Calendar.MONTH) == Calendar.DECEMBER && !((String) call(a, "effectiveQuarterRatingSymbol",
+                        new Class<?>[]{JSONObject.class, String.class, int.class}, d, String.valueOf(y + 1), 1)).isEmpty() ? y + 1 : y;
+                int from = last - 1;
+                java.util.regex.Matcher mt = java.util.regex.Pattern.compile("(19|20)\\d{2}$").matcher(first(d, "ngay_den_trai"));
+                if (mt.find()) from = Math.max(last - 40, Math.min(from, Integer.parseInt(mt.group())));
+                int n = last - from + 1;
+                for (int k = 0; k < n; k++) {
+                    rows.append("<row r=\"").append(r + k).append("\" ht=\"").append(Math.max(20, 60 / n)).append("\" customHeight=\"1\">");
                     for (int c = 0; c < 19; c++) {
                         String t = v[c];
-                        if (c == 12) t = "'" + ((y - 1 + k) % 100);
+                        if (c == 12) t = String.format(Locale.US, "'%02d", (from + k) % 100);
                         else if (c >= 13 && c <= 16)
                             t = (String) call(a, "effectiveQuarterRatingSymbol",
                                     new Class<?>[]{JSONObject.class, String.class, int.class},
-                                    d, String.valueOf(y - 1 + k), c - 12);
-                        else if (k == 1) t = "";
+                                    d, String.valueOf(from + k), c - 12);
+                        else if (k > 0) t = "";
                         cell(rows, c, r + k, t, c == 1 || c == 2 || c == 3 ? 3 : 2);
                     }
                     rows.append("</row>");
                 }
                 for (int c = 0; c < 19; c++)
-                    if (c < 12 || c > 16) mg(merge, COT[c] + r + ":" + COT[c] + (r + 1));
-                r += 2;
+                    if (c < 12 || c > 16) mg(merge, COT[c] + r + ":" + COT[c] + (r + n - 1));
+                r += n;
             }
             if (stt == 0) { toast(a, "Không có hồ sơ hợp lệ để xuất."); return; }
 

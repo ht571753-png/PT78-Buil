@@ -11,10 +11,31 @@ new = (".method private writeExcel(Landroid/net/Uri;Ljava/lang/String;)V\n    .l
 s, n = re.subn(r"\.method private writeExcel\(Landroid/net/Uri;Ljava/lang/String;\)V.*?\.end method", lambda m: new, s, flags=re.S)
 assert n == 1, "khong thay writeExcel"
 open(f[0], "w", encoding="utf-8").write(s)
+# Phieu PT78: xuat Word bang cach dien vao mau
+import shutil
+os.makedirs(os.path.join(app, "assets"), exist_ok=True)
+shutil.copy("PT78_Phieu.docx", os.path.join(app, "assets", "PT78_Phieu.docx"))
+s = open(f[0], encoding="utf-8").read()
+for name, sig, call, args in (
+        ("writeDocx", "Landroid/net/Uri;Ljava/lang/String;", "write", "Ljava/lang/String;"),
+        ("writeDocxAll", "Landroid/net/Uri;", "writeAll", "")):
+    regs = "{p0, p1, p2}" if args else "{p0, p1}"
+    s, n = re.subn(r"(\.method [^\n]*?" + name + r"\(" + re.escape(sig) + r"\)V)\n.*?\.end method",
+        lambda m: m[1] + "\n    .locals 0\n\n    invoke-static " + regs + ", Lvn/pt78/offline/pro/XuatPhieu;->" + call
+        + "(Landroid/app/Activity;Landroid/net/Uri;" + args + ")V\n\n    return-void\n.end method", s, flags=re.S)
+    assert n == 1, "khong thay " + name
+open(f[0], "w", encoding="utf-8").write(s)
 y = os.path.join(app, "apktool.yml")
 t = open(y).read()
-t, a = re.subn(r"versionCode: .*", "versionCode: 6", t)
-t, b = re.subn(r"versionName: .*", "versionName: 2.3", t)
+t, a = re.subn(r"versionCode: .*", "versionCode: 7", t)
+t, b = re.subn(r"versionName: .*", "versionName: 2.4", t)
 assert a == 1 and b == 1, "khong sua duoc phien ban"
 open(y, "w").write(t)
 print("Da va writeExcel.")
+
+import glob as G
+for fn in G.glob("luat_*.txt"):  # van ban them vao thu vien
+    shutil.copy(fn, os.path.join(app, "assets", "luat", fn[5:]))
+if os.path.exists("sua_ngay.py"):  # xoa tep nay khoi kho neu muon bo phan sua tinh ngay
+    import subprocess
+    subprocess.run([sys.executable, "sua_ngay.py", app], check=True)
