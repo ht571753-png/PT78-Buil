@@ -23,6 +23,23 @@ public final class NhacKyLuat {
         }});
     }
     private static Runnable lamMoi;
+    private static Activity manHinh;
+    private static boolean daBaoLoi;
+
+    /** Hiện lỗi đầu tiên khiến một hồ sơ "không tính được". */
+    public static void ghiLoi(Throwable e) {
+        if (daBaoLoi || manHinh == null) return;
+        daBaoLoi = true;
+        while (e.getCause() != null) e = e.getCause();
+        final StringBuilder s = new StringBuilder(e.toString());
+        StackTraceElement[] st = e.getStackTrace();
+        for (int i = 0; i < st.length && i < 6; i++) s.append("\n").append(st[i]);
+        new AlertDialog.Builder(manHinh).setTitle("Lỗi khi tính hồ sơ").setMessage(s).setNegativeButton("Đóng", null)
+            .setPositiveButton("Sao chép", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                ClipboardManager c = (ClipboardManager) manHinh.getSystemService(Context.CLIPBOARD_SERVICE);
+                c.setPrimaryClip(ClipData.newPlainText("loi", s));
+            } }).show();
+    }
     static Context ungDung;
 
     /** Thay cho kết quả xét "đang thử thách" của ứng dụng gốc. */
@@ -51,6 +68,8 @@ public final class NhacKyLuat {
     /** Mục kỷ luật trong màn hình "Nhắc việc & cảnh báo". */
     public static void muc(LinearLayout goc) {
         final Activity a = (Activity) goc.getContext();
+        manHinh = a;
+        daBaoLoi = false;
         final LinearLayout hop = new LinearLayout(a);
         hop.setOrientation(LinearLayout.VERTICAL);
         goc.addView(hop);

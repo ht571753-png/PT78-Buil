@@ -44,6 +44,13 @@ def sau_muoi(m):
     assert k == 1 and "TRONG 90 NG" in t, "khong doi duoc moc 60 ngay (%d)" % k
     return t.replace("TRONG 90 NG", "TRONG 60 NG")
 s = re.sub(r"\.method [^\n]*?alerts\(\)V.*?\.end method", sau_muoi, s, count=1, flags=re.S)
+# Bao loi that khi mot ho so "khong tinh duoc"
+def bao_loi(m):
+    t, k = re.subn(r"(move-exception ([vp]\d+)\n)",
+        lambda x: x[1] + "\n    invoke-static/range {%s .. %s}, Lvn/pt78/offline/pro/NhacKyLuat;->ghiLoi(Ljava/lang/Throwable;)V\n" % (x[2], x[2]), m[0])
+    assert k >= 1, "khong thay cho bat loi"
+    return t
+s = re.sub(r"\.method [^\n]*?alerts\(\)V.*?\.end method", bao_loi, s, count=1, flags=re.S)
 open(sc[0], "w", encoding="utf-8").write(s)
 y = os.path.join(app, "apktool.yml")
 t = open(y).read()
@@ -96,25 +103,3 @@ s += """
 .end method
 """ % sg
 open(ma[0], "w", encoding="utf-8").write(s)
-
-# Man hinh Nhac viec xet giam an theo moc tinh dung chung
-ma = glob.glob(os.path.join(app, "smali*/vn/pt78/offline/MainActivity.smali"))[0]
-sg = "(Lorg/json/JSONObject;Ljava/util/Date;Z)Ljava/lang/String;"
-with open(ma, "a", encoding="utf-8") as w:
-    w.write("""
-.method private xetTheoMocChung%s
-    .locals 1
-    invoke-static {p2}, Lvn/pt78/offline/pro/BoCuc;->mocChung(Ljava/util/Date;)Ljava/util/Date;
-    move-result-object p2
-    invoke-direct {p0, p1, p2, p3}, Lvn/pt78/offline/MainActivity;->evaluateBatchReductionStatus%s
-    move-result-object v0
-    return-object v0
-.end method
-""" % (sg, sg))
-sc = glob.glob(os.path.join(app, "smali*/vn/pt78/offline/pro/Screens*.smali"))
-dem = 0
-for p in sc:
-    t = open(p, encoding="utf-8").read()
-    dem += t.count('"evaluateBatchReductionStatus"')
-    open(p, "w", encoding="utf-8").write(t.replace('"evaluateBatchReductionStatus"', '"xetTheoMocChung"'))
-assert dem >= 1, "khong thay loi goi xet giam an trong Screens"
