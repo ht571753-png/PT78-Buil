@@ -16,13 +16,14 @@ public final class NhacKyLuat {
 
     public static void khoiDong(final Activity a) {
         ungDung = a.getApplicationContext();
+        BoCuc.gan(a);
         a.getWindow().getDecorView().post(new Runnable() { public void run() {
             if (doc(a).length() > 0) ghiHoSo(a);
             if (!dong(a, true).isEmpty()) danhSach(a);
         }});
     }
     private static Runnable lamMoi;
-    private static Context ungDung;
+    static Context ungDung;
 
     /** Thay cho kết quả xét "đang thử thách" của ứng dụng gốc. */
     public static boolean dangThuThach(JSONObject d, boolean goc) {
@@ -182,7 +183,7 @@ public final class NhacKyLuat {
         return kq;
     }
 
-    private static void danhSach(final Activity a) {
+    static void danhSach(final Activity a) {
         final List<Object[]> ds = dong(a, false);
         String[] m = new String[ds.size()];
         for (int i = 0; i < m.length; i++) m[i] = (String) ds.get(i)[0];
