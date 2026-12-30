@@ -39,6 +39,22 @@ s, n = re.subn(r"(\.method [^\n]*?alerts\(\)V.*?Core;->screen\(Ljava/lang/String
     s, count=1, flags=re.S)
 assert n == 1, "khong thay alerts"
 open(sc[0], "w", encoding="utf-8").write(s)
+y = os.path.join(app, "apktool.yml")
+t = open(y).read()
+t, a = re.subn(r"versionCode: .*", "versionCode: 7", t)
+t, b = re.subn(r"versionName: .*", "versionName: 2.4", t)
+assert a == 1 and b == 1, "khong sua duoc phien ban"
+open(y, "w").write(t)
+print("Da va writeExcel.")
+
+import glob as G
+for fn in G.glob("luat_*.txt"):  # van ban them vao thu vien
+    shutil.copy(fn, os.path.join(app, "assets", "luat", fn[5:]))
+if os.path.exists("sua_ngay.py"):  # xoa tep nay khoi kho neu muon bo phan sua tinh ngay
+    import subprocess
+    subprocess.run([sys.executable, "sua_ngay.py", app], check=True)
+
+# Phai chay SAU sua_ngay.py vi tep do tim ham theo ten goc
 # Xet giam an phai tinh ca muc ky luat moi
 ma = glob.glob(os.path.join(app, "smali*/vn/pt78/offline/MainActivity.smali"))
 assert len(ma) == 1, "khong thay MainActivity.smali"
@@ -70,17 +86,3 @@ s += """
 .end method
 """ % sg
 open(ma[0], "w", encoding="utf-8").write(s)
-y = os.path.join(app, "apktool.yml")
-t = open(y).read()
-t, a = re.subn(r"versionCode: .*", "versionCode: 7", t)
-t, b = re.subn(r"versionName: .*", "versionName: 2.4", t)
-assert a == 1 and b == 1, "khong sua duoc phien ban"
-open(y, "w").write(t)
-print("Da va writeExcel.")
-
-import glob as G
-for fn in G.glob("luat_*.txt"):  # van ban them vao thu vien
-    shutil.copy(fn, os.path.join(app, "assets", "luat", fn[5:]))
-if os.path.exists("sua_ngay.py"):  # xoa tep nay khoi kho neu muon bo phan sua tinh ngay
-    import subprocess
-    subprocess.run([sys.executable, "sua_ngay.py", app], check=True)

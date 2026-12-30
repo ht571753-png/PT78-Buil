@@ -22,6 +22,13 @@ public final class XetGiamAn {
         c.add(Calendar.DATE, ngay);
         return c.getTime();
     }
+    /** Số tháng theo lịch, cùng cách tính với sua_ngay.py. */
+    private static double soThang(Date tu, Date den) {
+        int n = 0;
+        while (!cong(tu, n + 1, 0).after(den)) n++;
+        Date a = cong(tu, n, 0), b = cong(tu, n + 1, 0);
+        return n + (double) (den.getTime() - a.getTime()) / (b.getTime() - a.getTime());
+    }
     private static int chiSoQuy(Date d) {
         Calendar c = new GregorianCalendar();
         c.setTime(d);
@@ -48,7 +55,7 @@ public final class XetGiamAn {
         boolean chungThan = anThuong.contains("chung thân");
         double tong = (Double) goi(m, "parseSentenceMonths", s, an);
         if (!chungThan && tong <= 0) return LuatGiamAn.KHONG;
-        double daChapHanh = (moc.getTime() - batDau.getTime()) / (86400000.0 * 30.4375);
+        double daChapHanh = soThang(batDau, moc);
         double daGiam = (Double) goi(m, "reducedMonthsFromRecord", j, d);
         JSONArray qd = (JSONArray) goi(m, "parseReductionDecisions", s, d.optString("quyet_dinh_giam_an_json"));
         boolean daGiamTruoc = daGiam > 0 || qd.length() > 0;
@@ -95,7 +102,8 @@ public final class XetGiamAn {
 
         String toi = d.optString("toi_danh");
         return LuatGiamAn.xet(tong, daChapHanh, daGiam, chungThan,
-                anThuong.contains("ân giảm") || anThuong.contains("tử hình"), toi.contains(";"),
+                anThuong.contains("ân giảm") || anThuong.contains("tử hình"), toi.contains(";") || anThuong.contains("nhiều tội") || anThuong.contains("tổng hợp")
+                        || anThuong.contains(";") || anThuong.contains(","),
                 dacBiet, daGiamTruoc, quyLanDau, lienTuc, quySau, khaSau,
                 LuatGiamAn.quyKyLuat(kl.toLowerCase(new Locale("vi"))), vuong);
     }
