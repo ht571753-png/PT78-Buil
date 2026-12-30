@@ -39,6 +39,25 @@ s, n = re.subn(r"(\.method [^\n]*?alerts\(\)V.*?Core;->screen\(Ljava/lang/String
     s, count=1, flags=re.S)
 assert n == 1, "khong thay alerts"
 open(sc[0], "w", encoding="utf-8").write(s)
+# Xet giam an phai tinh ca muc ky luat moi
+ma = glob.glob(os.path.join(app, "smali*/vn/pt78/offline/MainActivity.smali"))
+assert len(ma) == 1, "khong thay MainActivity.smali"
+s = open(ma[0], encoding="utf-8").read()
+sig = "isInDisciplineProbation(Lorg/json/JSONObject;)Z"
+s, n = re.subn(r"\.method private (?:final )?" + re.escape(sig),
+    lambda m: m[0].replace("isInDisciplineProbation", "isInDisciplineProbationGoc"), s)
+assert n == 1, "khong thay isInDisciplineProbation"
+s += """
+.method private %s
+    .locals 1
+    invoke-direct {p0, p1}, Lvn/pt78/offline/MainActivity;->isInDisciplineProbationGoc(Lorg/json/JSONObject;)Z
+    move-result v0
+    invoke-static {p1, v0}, Lvn/pt78/offline/pro/NhacKyLuat;->dangThuThach(Lorg/json/JSONObject;Z)Z
+    move-result v0
+    return v0
+.end method
+""" % sig
+open(ma[0], "w", encoding="utf-8").write(s)
 y = os.path.join(app, "apktool.yml")
 t = open(y).read()
 t, a = re.subn(r"versionCode: .*", "versionCode: 7", t)

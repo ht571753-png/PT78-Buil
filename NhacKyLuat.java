@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.view.*;
 import android.widget.*;
 import java.text.*;
+import java.text.Normalizer;
 import java.util.*;
 import org.json.*;
 
@@ -14,11 +15,32 @@ public final class NhacKyLuat {
     private static final String[] HT = {"Khiển trách", "Cảnh cáo", "Giam buồng kỷ luật"};
 
     public static void khoiDong(final Activity a) {
+        ungDung = a.getApplicationContext();
         a.getWindow().getDecorView().post(new Runnable() { public void run() {
             if (!dong(a, true).isEmpty()) danhSach(a);
         }});
     }
     private static Runnable lamMoi;
+    private static Context ungDung;
+
+    /** Thay cho kết quả xét "đang thử thách" của ứng dụng gốc. */
+    public static boolean dangThuThach(JSONObject d, boolean goc) {
+        String chu = Normalizer.normalize(d.optString("ky_luat"), Normalizer.Form.NFC).toLowerCase(new Locale("vi"));
+        if (chu.matches("(?s).*(chưa|không)\\s+(được\\s+)?(công nhận\\s+)?(đã\\s+)?(cải tạo\\s+)?tiến bộ.*")) return true;
+        if (ungDung == null) return goc;
+        String hoTen = d.optString("ho_ten").trim(), so = d.optString("shspn").trim();
+        JSONArray a = doc(ungDung);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o.optBoolean("xong")) continue;
+            String ten = o.optString("ten").trim(), duoi = "";
+            int c = ten.lastIndexOf(" - ");
+            if (c >= 0) { duoi = ten.substring(c + 3).trim(); ten = ten.substring(0, c).trim(); }
+            if (ten.equalsIgnoreCase(hoTen)
+                    && (duoi.isEmpty() || duoi.equals("null") || so.isEmpty() || duoi.equals(so))) return true;
+        }
+        return goc;
+    }
 
     /** Mục kỷ luật trong màn hình "Nhắc việc & cảnh báo". */
     public static void muc(LinearLayout goc) {
