@@ -82,8 +82,10 @@ public final class XetGiamAn {
                 new Class<?>[]{double.class, boolean.class, boolean.class, int.class, int.class, boolean.class, boolean.class},
                 tong, false, chungThan, truoc, 0, false, dacBiet);
 
-        String kl = d.optString("ky_luat") + " " + d.optString("giam_rieng");
-        for (JSONObject o : NhacKyLuat.cuaNguoi(d))
+        // Đã có dữ liệu ở mục kỷ luật thì không đếm thêm ô chữ, tránh tính hai lần
+        List<JSONObject> ds = NhacKyLuat.cuaNguoi(d);
+        String kl = (ds.isEmpty() ? d.optString("ky_luat") + " " : "") + d.optString("giam_rieng");
+        for (JSONObject o : ds)
             kl += " " + new String[]{"khiển trách", "cảnh cáo", "buồng kỷ luật"}[o.optInt("ht")];
 
         // Bồi thường đủ 1/2 thì không còn là lý do phải rà soát

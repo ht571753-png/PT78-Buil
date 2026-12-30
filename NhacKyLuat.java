@@ -17,6 +17,7 @@ public final class NhacKyLuat {
     public static void khoiDong(final Activity a) {
         ungDung = a.getApplicationContext();
         a.getWindow().getDecorView().post(new Runnable() { public void run() {
+            if (doc(a).length() > 0) ghiHoSo(a);
             if (!dong(a, true).isEmpty()) danhSach(a);
         }});
     }
@@ -25,10 +26,13 @@ public final class NhacKyLuat {
 
     /** Thay cho kết quả xét "đang thử thách" của ứng dụng gốc. */
     public static boolean dangThuThach(JSONObject d, boolean goc) {
+        List<JSONObject> ds = cuaNguoi(d);
+        if (!ds.isEmpty()) {
+            for (JSONObject o : ds) if (!o.optBoolean("xong")) return true;
+            return false;
+        }
         String chu = Normalizer.normalize(d.optString("ky_luat"), Normalizer.Form.NFC).toLowerCase(new Locale("vi"));
-        if (chu.matches("(?s).*(chưa|không)\\s+(được\\s+)?(công nhận\\s+)?(đã\\s+)?(cải tạo\\s+)?tiến bộ.*")) return true;
-        for (JSONObject o : cuaNguoi(d)) if (!o.optBoolean("xong")) return true;
-        return goc;
+        return goc || chu.matches("(?s).*(chưa|không)\\s+(được\\s+)?(công nhận\\s+)?(đã\\s+)?(cải tạo\\s+)?tiến bộ.*");
     }
     /** Các lần kỷ luật đã nhập của đúng người trong hồ sơ d. */
     static List<JSONObject> cuaNguoi(JSONObject d) {
@@ -38,11 +42,7 @@ public final class NhacKyLuat {
         JSONArray a = doc(ungDung);
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
-            String ten = o.optString("ten").trim(), duoi = "";
-            int c = ten.lastIndexOf(" - ");
-            if (c >= 0) { duoi = ten.substring(c + 3).trim(); ten = ten.substring(0, c).trim(); }
-            if (ten.equalsIgnoreCase(hoTen)
-                    && (duoi.isEmpty() || duoi.equals("null") || so.isEmpty() || duoi.equals(so))) r.add(o);
+            if (khop(o, hoTen, so)) r.add(o);
         }
         return r;
     }
@@ -79,12 +79,56 @@ public final class NhacKyLuat {
         }};
         lamMoi.run();
     }
+    private static boolean khop(JSONObject o, String hoTen, String so) {
+        String ten = o.optString("ten").trim(), duoi = "";
+        int c = ten.lastIndexOf(" - ");
+        if (c >= 0) { duoi = ten.substring(c + 3).trim(); ten = ten.substring(0, c).trim(); }
+        return ten.equalsIgnoreCase(hoTen)
+                && (duoi.isEmpty() || duoi.equals("null") || so.isEmpty() || duoi.equals(so));
+    }
+
+    private static final String DAU = "[Theo dõi kỷ luật]", CUOI = "[Hết theo dõi]";
+
+    /** Ghi các lần kỷ luật vào ô "Kỷ luật" của hồ sơ; chữ nhập tay được giữ nguyên. */
+    private static void ghiHoSo(Context c) {
+        JSONArray a = doc(c);
+        Set<Integer> daKhop = new HashSet<>();
+        try (SQLiteDatabase db = SQLiteDatabase.openDatabase(c.getDatabasePath("pt78_offline.db").getPath(), null, SQLiteDatabase.OPEN_READWRITE);
+             Cursor q = db.rawQuery("SELECT id, data_json FROM inmates", null)) {
+            while (q.moveToNext()) {
+                JSONObject d = new JSONObject(q.getString(1));
+                StringBuilder dong = new StringBuilder();
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject o = a.getJSONObject(i);
+                    if (!khop(o, d.optString("ho_ten").trim(), d.optString("shspn").trim())) continue;
+                    daKhop.add(i);
+                    dong.append("\n- ").append(o.optString("hl")).append(": ").append(HT[o.optInt("ht")]);
+                    if (!o.optString("hv").isEmpty()) dong.append(", hành vi: ").append(o.optString("hv"));
+                    dong.append(o.optBoolean("xong") ? ", đã công nhận cải tạo tiến bộ" : ", chưa công nhận cải tạo tiến bộ");
+                }
+                String cu = d.optString("ky_luat");
+                int x = cu.indexOf(DAU), y = cu.indexOf(CUOI);
+                String tay = x >= 0 && y > x ? (cu.substring(0, x) + cu.substring(y + CUOI.length())).trim() : cu.trim();
+                String moi = dong.length() == 0 ? tay : (tay.isEmpty() ? "" : tay + "\n") + DAU + dong + "\n" + CUOI;
+                if (moi.equals(cu.trim())) continue;
+                d.put("ky_luat", moi);
+                ContentValues v = new ContentValues();
+                v.put("data_json", d.toString());
+                db.update("inmates", v, "id=?", new String[]{q.getString(0)});
+            }
+            if (daKhop.size() < a.length())
+                Toast.makeText(c, (a.length() - daKhop.size()) + " lần kỷ luật không khớp hồ sơ nào, kiểm tra lại họ tên", Toast.LENGTH_LONG).show();
+        } catch (android.database.SQLException | JSONException e) {
+            Toast.makeText(c, "Chưa ghi được vào ô Kỷ luật của hồ sơ", Toast.LENGTH_LONG).show();
+        }
+    }
+
     private static SharedPreferences kho(Context c) { return c.getSharedPreferences("pt78_kyluat", 0); }
     private static JSONArray doc(Context c) {
         try { return new JSONArray(kho(c).getString("ds", "[]")); }
         catch (JSONException e) { throw new IllegalStateException("Dữ liệu kỷ luật hỏng", e); }
     }
-    private static void luu(Context c, JSONArray a) { kho(c).edit().putString("ds", a.toString()).apply(); if (lamMoi != null) lamMoi.run(); }
+    private static void luu(Context c, JSONArray a) { kho(c).edit().putString("ds", a.toString()).apply(); ghiHoSo(c); if (lamMoi != null) lamMoi.run(); }
     private static Date ngay(String s) {
         SimpleDateFormat f = new SimpleDateFormat("dd/MM/yyyy", Locale.US);
         f.setLenient(false);
@@ -189,6 +233,7 @@ public final class NhacKyLuat {
         l.addView(ht);
         final EditText hl = o(a, l, new EditText(a), "Ngày quyết định có hiệu lực dd/MM/yyyy", cu.optString("hl"));
         final EditText ra = o(a, l, new EditText(a), "Ngày ra buồng kỷ luật (nếu có)", cu.optString("ra"));
+        final EditText hv = o(a, l, new EditText(a), "Hành vi vi phạm", cu.optString("hv"));
         new AlertDialog.Builder(a).setTitle("Lần kỷ luật").setView(l).setNegativeButton("Hủy", null)
             .setPositiveButton("Lưu", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                 String n = ten.getText().toString().trim(), r = ra.getText().toString().trim();
@@ -199,7 +244,8 @@ public final class NhacKyLuat {
                 JSONArray x = doc(a);
                 try {
                     JSONObject o = new JSONObject().put("ten", n).put("ht", ht.getSelectedItemPosition())
-                        .put("hl", hl.getText().toString().trim()).put("ra", r);
+                        .put("hl", hl.getText().toString().trim()).put("ra", r).put("hv", hv.getText().toString().trim())
+                        .put("xong", i >= 0 && x.getJSONObject(i).optBoolean("xong"));
                     if (i < 0) x.put(o); else x.put(i, o);
                 } catch (JSONException e) { throw new IllegalStateException(e); }
                 luu(a, x);
