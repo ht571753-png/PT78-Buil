@@ -57,6 +57,18 @@ s += """
     return v0
 .end method
 """ % sig
+sg = "(Lorg/json/JSONObject;Ljava/util/Date;Z)Ljava/lang/String;"
+s, n = re.subn(r"\.method private (?:final )?evaluateBatchReductionStatus" + re.escape(sg),
+    lambda m: m[0].replace("Status", "StatusGoc"), s)
+assert n == 1, "khong thay evaluateBatchReductionStatus"
+s += """
+.method private evaluateBatchReductionStatus%s
+    .locals 0
+    invoke-static {p0, p1, p2, p3}, Lvn/pt78/offline/pro/XetGiamAn;->xet(Ljava/lang/Object;Lorg/json/JSONObject;Ljava/util/Date;Z)Ljava/lang/String;
+    move-result-object p0
+    return-object p0
+.end method
+""" % sg
 open(ma[0], "w", encoding="utf-8").write(s)
 y = os.path.join(app, "apktool.yml")
 t = open(y).read()

@@ -27,19 +27,24 @@ public final class NhacKyLuat {
     public static boolean dangThuThach(JSONObject d, boolean goc) {
         String chu = Normalizer.normalize(d.optString("ky_luat"), Normalizer.Form.NFC).toLowerCase(new Locale("vi"));
         if (chu.matches("(?s).*(chưa|không)\\s+(được\\s+)?(công nhận\\s+)?(đã\\s+)?(cải tạo\\s+)?tiến bộ.*")) return true;
-        if (ungDung == null) return goc;
+        for (JSONObject o : cuaNguoi(d)) if (!o.optBoolean("xong")) return true;
+        return goc;
+    }
+    /** Các lần kỷ luật đã nhập của đúng người trong hồ sơ d. */
+    static List<JSONObject> cuaNguoi(JSONObject d) {
+        List<JSONObject> r = new ArrayList<>();
+        if (ungDung == null) return r;
         String hoTen = d.optString("ho_ten").trim(), so = d.optString("shspn").trim();
         JSONArray a = doc(ungDung);
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
-            if (o.optBoolean("xong")) continue;
             String ten = o.optString("ten").trim(), duoi = "";
             int c = ten.lastIndexOf(" - ");
             if (c >= 0) { duoi = ten.substring(c + 3).trim(); ten = ten.substring(0, c).trim(); }
             if (ten.equalsIgnoreCase(hoTen)
-                    && (duoi.isEmpty() || duoi.equals("null") || so.isEmpty() || duoi.equals(so))) return true;
+                    && (duoi.isEmpty() || duoi.equals("null") || so.isEmpty() || duoi.equals(so))) r.add(o);
         }
-        return goc;
+        return r;
     }
 
     /** Mục kỷ luật trong màn hình "Nhắc việc & cảnh báo". */
