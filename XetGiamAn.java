@@ -44,6 +44,9 @@ public final class XetGiamAn {
                 d, String.valueOf(i / 4), i % 4 + 1));
     }
 
+    /** Lý do của lần xét gần nhất. */
+    static String lyDo = "";
+
     public static String xet(Object m, JSONObject d, Date moc, boolean dacBiet) {
         Class<?>[] j = {JSONObject.class}, s = {String.class};
         if (d == null || moc == null) return LuatGiamAn.KHONG;
@@ -99,14 +102,17 @@ public final class XetGiamAn {
         Date duKien = cong(moc, BAO_TRUOC_THANG, 0);
         if (lanCuoi != null && !moc.before(cong(lanCuoi, 12 - BAO_TRUOC_THANG, 0))
                 && duKien.before(cong(lanCuoi, 12, 0))) duKien = cong(lanCuoi, 12, 0);
-        boolean vuong = (Boolean) goi(m, "isInDisciplineProbation", j, d)
-                || (Boolean) goi(m, "needsManualReview", new Class<?>[]{JSONObject.class, Date.class}, ban, duKien);
+        boolean thuThach = (Boolean) goi(m, "isInDisciplineProbation", j, d);
+        boolean raSoat = (Boolean) goi(m, "needsManualReview", new Class<?>[]{JSONObject.class, Date.class}, ban, duKien);
+        boolean vuong = thuThach || raSoat;
+        int quyKl = LuatGiamAn.quyKyLuat(kl.toLowerCase(new Locale("vi")));
+        lyDo = LuatGiamAn.lyDo(chungThan, thuThach, raSoat, daGiamTruoc, quyLanDau, lienTuc, quySau, khaSau, quyKl);
 
         String toi = d.optString("toi_danh");
         return LuatGiamAn.xet(tong, daChapHanh, daGiam, chungThan,
                 anThuong.contains("ân giảm") || anThuong.contains("tử hình"), toi.contains(";") || anThuong.contains("nhiều tội") || anThuong.contains("tổng hợp")
                         || anThuong.contains(";") || anThuong.contains(","),
                 dacBiet, daGiamTruoc, quyLanDau, lienTuc, quySau, khaSau,
-                LuatGiamAn.quyKyLuat(kl.toLowerCase(new Locale("vi"))), vuong);
+                quyKl, vuong);
     }
 }

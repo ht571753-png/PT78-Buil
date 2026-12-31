@@ -24,6 +24,35 @@ public final class LuatGiamAn {
         return (dungDot || loDot) && lienTuc >= quyKyLuat ? DU : THOI_GIAN;
     }
 
+    /** Giải thích vì sao hồ sơ đã tới mốc thời gian nhưng chưa đủ điều kiện. */
+    public static String lyDo(boolean chungThan, boolean thuThach, boolean raSoat, boolean daGiamTruoc,
+            int quyLanDau, int lienTuc, int quySauGiam, int khaSauGiam, int quyKyLuat) {
+        StringBuilder s = new StringBuilder();
+        if (chungThan) s.append("\n• Án chung thân: rà soát tay");
+        if (thuThach) s.append("\n• Đang thử thách kỷ luật");
+        if (raSoat) s.append("\n• Cần rà soát: nghĩa vụ dân sự, án phí, tiền phạt, chưa đủ 1 năm từ lần giảm trước hoặc vấn đề khác");
+        if (!daGiamTruoc) {
+            if (lienTuc < quyLanDau) s.append("\n• Thiếu " + (quyLanDau - lienTuc) + " quý Khá liên tục (có " + lienTuc + "/" + quyLanDau + ")");
+        } else {
+            boolean du = quySauGiam < 0 ? lienTuc >= 4
+                    : (quySauGiam >= 4 && lienTuc >= quySauGiam) || (khaSauGiam >= 4 && lienTuc >= 2);
+            if (!du) s.append("\n• Sau lần giảm trước chưa đủ quý Khá (liên tục gần nhất: " + lienTuc + ", cần 4 quý)");
+            if (lienTuc < quyKyLuat) s.append("\n• Sau kỷ luật cần " + quyKyLuat + " quý Khá liên tục, có " + lienTuc);
+        }
+        return s.toString();
+    }
+
+    /** Đọc một dòng do ghiHoSo ghi: {ngày, hình thức 0-2, ra buồng, hành vi, "1" nếu đã công nhận}; null nếu không đúng dạng. */
+    public static String[] docDong(String dong) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                "- (\\d{1,2}/\\d{1,2}/\\d{4}): (Khiển trách|Cảnh cáo|Giam buồng kỷ luật)(?:, ra buồng: (\\d{1,2}/\\d{1,2}/\\d{4}))?"
+                + "(?:, hành vi: (.*))?, (đã|chưa) công nhận cải tạo tiến bộ").matcher(dong.trim());
+        if (!m.matches()) return null;
+        String ht = m.group(2).equals("Khiển trách") ? "0" : m.group(2).equals("Cảnh cáo") ? "1" : "2";
+        return new String[]{m.group(1), ht, m.group(3) == null ? "" : m.group(3),
+                m.group(4) == null ? "" : m.group(4), m.group(5).equals("đã") ? "1" : ""};
+    }
+
     /** Số quý Khá cần thêm vì kỷ luật, theo nội dung đã ghi (chữ thường). */
     public static int quyKyLuat(String chu) {
         chu = chu.trim();

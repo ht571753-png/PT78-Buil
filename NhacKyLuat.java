@@ -18,7 +18,9 @@ public final class NhacKyLuat {
         ungDung = a.getApplicationContext();
         BoCuc.gan(a);
         a.getWindow().getDecorView().post(new Runnable() { public void run() {
+            nhapLai(a);
             if (doc(a).length() > 0) ghiHoSo(a);
+            nhacSaoLuu(a);
             if (!dong(a, true).isEmpty()) danhSach(a);
         }});
     }
@@ -70,6 +72,7 @@ public final class NhacKyLuat {
         final Activity a = (Activity) goc.getContext();
         manHinh = a;
         daBaoLoi = false;
+        nhapLai(a);
         final LinearLayout hop = new LinearLayout(a);
         hop.setOrientation(LinearLayout.VERTICAL);
         goc.addView(hop);
@@ -96,6 +99,10 @@ public final class NhacKyLuat {
             le.setText("Ngày lễ, nghỉ bù");
             le.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { ngayLe(a); } });
             hop.addView(le);
+            Button vi = new Button(a);
+            vi.setText("Vì sao chưa đủ điều kiện giảm án");
+            vi.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { xemLyDo(a); } });
+            hop.addView(vi);
         }};
         lamMoi.run();
     }
@@ -123,7 +130,8 @@ public final class NhacKyLuat {
                     if (!khop(o, d.optString("ho_ten").trim(), d.optString("shspn").trim())) continue;
                     daKhop.add(i);
                     dong.append("\n- ").append(o.optString("hl")).append(": ").append(HT[o.optInt("ht")]);
-                    if (!o.optString("hv").isEmpty()) dong.append(", hành vi: ").append(o.optString("hv"));
+                    if (!o.optString("ra").isEmpty()) dong.append(", ra buồng: ").append(o.optString("ra"));
+                    if (!o.optString("hv").isEmpty()) dong.append(", hành vi: ").append(o.optString("hv").replace('\n', ' '));
                     dong.append(o.optBoolean("xong") ? ", đã công nhận cải tạo tiến bộ" : ", chưa công nhận cải tạo tiến bộ");
                 }
                 String cu = d.optString("ky_luat");
@@ -141,6 +149,62 @@ public final class NhacKyLuat {
         } catch (android.database.SQLException | JSONException e) {
             Toast.makeText(c, "Chưa ghi được vào ô Kỷ luật của hồ sơ", Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** Sau khi khôi phục sao lưu: lấy lại danh sách kỷ luật từ ô "Kỷ luật" của hồ sơ. */
+    private static void nhapLai(Context c) {
+        if (!c.getDatabasePath("pt78_offline.db").exists()) return;
+        JSONArray a = doc(c);
+        int them = 0;
+        try (SQLiteDatabase db = SQLiteDatabase.openDatabase(c.getDatabasePath("pt78_offline.db").getPath(), null, SQLiteDatabase.OPEN_READONLY);
+             Cursor q = db.rawQuery("SELECT data_json FROM inmates", null)) {
+            while (q.moveToNext()) {
+                JSONObject d = new JSONObject(q.getString(0));
+                String o = d.optString("ky_luat");
+                int x = o.indexOf(DAU), y = o.indexOf(CUOI);
+                if (x < 0 || y < x || !cuaNguoi(d).isEmpty()) continue;
+                for (String dong : o.substring(x, y).split("\n")) {
+                    String[] r = LuatGiamAn.docDong(dong);
+                    if (r == null) continue;
+                    a.put(new JSONObject().put("ten", d.optString("ho_ten").trim() + " - " + d.optString("shspn").trim())
+                            .put("hl", r[0]).put("ht", Integer.parseInt(r[1])).put("ra", r[2]).put("hv", r[3]).put("xong", r[4].equals("1")));
+                    them++;
+                }
+            }
+        } catch (android.database.SQLException | JSONException e) {
+            Toast.makeText(c, "Chưa đọc lại được dữ liệu kỷ luật từ hồ sơ", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (them > 0) kho(c).edit().putString("ds", a.toString()).apply();
+    }
+
+    private static void nhacSaoLuu(final Activity a) {
+        if (System.currentTimeMillis() - kho(a).getLong("sl", 0) < 7L * 86400000L) return;
+        new AlertDialog.Builder(a).setTitle("Nhắc sao lưu")
+            .setMessage("Đã hơn 7 ngày chưa xác nhận sao lưu. Vào Sao lưu / Khôi phục, sao lưu có mã hóa, rồi bấm \"Đã sao lưu\" ở lần nhắc sau.")
+            .setNegativeButton("Để sau", null)
+            .setPositiveButton("Đã sao lưu", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                kho(a).edit().putLong("sl", System.currentTimeMillis()).apply(); } }).show();
+    }
+
+    private static void xemLyDo(Activity a) {
+        StringBuilder s = new StringBuilder();
+        try (SQLiteDatabase db = SQLiteDatabase.openDatabase(a.getDatabasePath("pt78_offline.db").getPath(), null, SQLiteDatabase.OPEN_READONLY);
+             Cursor q = db.rawQuery("SELECT data_json FROM inmates", null)) {
+            while (q.moveToNext()) {
+                try {
+                    JSONObject d = new JSONObject(q.getString(0));
+                    if (LuatGiamAn.THOI_GIAN.equals(XetGiamAn.xet(a, d, new Date(), false)))
+                        s.append(d.optString("ho_ten")).append(XetGiamAn.lyDo).append("\n\n");
+                } catch (JSONException | RuntimeException e) {
+                    ghiLoi(e);
+                }
+            }
+        } catch (android.database.SQLException e) {
+            s.append("Không đọc được hồ sơ");
+        }
+        new AlertDialog.Builder(a).setTitle("Đạt mốc thời gian, chưa đủ điều kiện")
+            .setMessage(s.length() == 0 ? "Không có hồ sơ nào" : s).setPositiveButton("Đóng", null).show();
     }
 
     private static SharedPreferences kho(Context c) { return c.getSharedPreferences("pt78_kyluat", 0); }
@@ -203,6 +267,7 @@ public final class NhacKyLuat {
     }
 
     static void danhSach(final Activity a) {
+        nhapLai(a);
         final List<Object[]> ds = dong(a, false);
         String[] m = new String[ds.size()];
         for (int i = 0; i < m.length; i++) m[i] = (String) ds.get(i)[0];
