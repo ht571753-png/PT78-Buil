@@ -17,6 +17,7 @@ public final class NhacKyLuat {
     public static void khoiDong(final Activity a) {
         ungDung = a.getApplicationContext();
         BoCuc.gan(a);
+        LichSu.cai(a);
         ThongBao.datLich(a.getApplicationContext());
         ThongBao.xinQuyen(a);
         a.getWindow().getDecorView().post(new Runnable() { public void run() {

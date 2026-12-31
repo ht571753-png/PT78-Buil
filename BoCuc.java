@@ -97,6 +97,7 @@ public final class BoCuc {
         if ("pt78bc".equals(cot.getTag())) return;
         if (nut(ds, "THÊM HỒ SƠ MỚI", cot) == null || nut(ds, "Nhắc việc & cảnh báo", cot) == null) return;
         cot.setTag("pt78bc");
+        LichSu.cai(a);
 
         TextView phienBan = null;
         for (TextView t : ds) if (t.getText().toString().contains("Phiên bản 1.0")) phienBan = t;
@@ -143,6 +144,10 @@ public final class BoCuc {
                 "Kiểm tra lỗi hồ sơ", "Tính mốc thời gian án");
 
         cho = nhom(cot, cho, dau, "HỆ THỐNG", ds, "ĐỔI MÃ PIN");
+        Button ls = new Button(a);
+        ls.setText("Lịch sử chỉnh sửa");
+        ls.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { LichSu.mo(a); } });
+        cot.addView(ls, cho++, new LinearLayout.LayoutParams(-1, -2));
         Button tb = new Button(a);
         tb.setText("Thử thông báo");
         tb.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
