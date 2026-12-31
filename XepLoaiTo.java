@@ -1,0 +1,138 @@
+package vn.pt78.offline.pro;
+
+import android.app.*;
+import android.content.*;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.view.View;
+import android.widget.*;
+import java.lang.reflect.Method;
+import java.util.*;
+import org.json.*;
+
+/** Xếp loại tháng cho cả tổ; ghi vào khóa rating_yyyy_MM như màn hình hồ sơ. */
+public final class XepLoaiTo {
+    private static final String[] LOAI = {"—", "T", "Kh", "TB", "K"};
+    private static final class Nguoi { String id, cu = ""; JSONObject d; CheckBox chon; Spinner loai; boolean cd; }
+
+    private static SQLiteDatabase mo(Context c, int che) {
+        return SQLiteDatabase.openDatabase(c.getDatabasePath("pt78_offline.db").getPath(), null, che);
+    }
+    private static List<Nguoi> doc(Context c) {
+        List<Nguoi> r = new ArrayList<>();
+        try (SQLiteDatabase db = mo(c, SQLiteDatabase.OPEN_READONLY);
+             Cursor q = db.rawQuery("SELECT id, data_json FROM inmates ORDER BY full_name", null)) {
+            while (q.moveToNext()) {
+                Nguoi n = new Nguoi();
+                n.id = q.getString(0);
+                n.d = new JSONObject(q.getString(1));
+                r.add(n);
+            }
+        } catch (android.database.SQLException | JSONException e) {
+            Toast.makeText(c, "Không đọc được hồ sơ", Toast.LENGTH_LONG).show();
+        }
+        return r;
+    }
+    private static Spinner oChon(Context c, String[] m) {
+        Spinner s = new Spinner(c);
+        s.setAdapter(new ArrayAdapter<>(c, android.R.layout.simple_spinner_dropdown_item, m));
+        return s;
+    }
+
+    static void mo(final Activity a) {
+        LinearLayout l = new LinearLayout(a);
+        l.setOrientation(LinearLayout.VERTICAL);
+        final EditText ky = new EditText(a);
+        Calendar c = new GregorianCalendar();
+        // Trước ngày cuối tháng thì mặc định kỳ tháng trước
+        if (c.get(Calendar.DAY_OF_MONTH) < c.getActualMaximum(Calendar.DAY_OF_MONTH)) c.add(Calendar.MONTH, -1);
+        ky.setText(String.format(Locale.US, "%02d/%d", c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)));
+        l.addView(ky);
+        Set<String> to = new TreeSet<>();
+        for (Nguoi n : doc(a)) if (!n.d.optString("to_doi").isEmpty()) to.add(n.d.optString("to_doi"));
+        List<String> m = new ArrayList<>(to);
+        m.add(0, "Tất cả");
+        final Spinner chonTo = oChon(a, m.toArray(new String[0]));
+        l.addView(chonTo);
+        new AlertDialog.Builder(a).setTitle("Kỳ tháng (MM/yyyy) và tổ, đội").setView(l).setNegativeButton("Hủy", null)
+            .setPositiveButton("Tiếp", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                String s = ky.getText().toString().trim();
+                if (!s.matches("(0?[1-9]|1[0-2])/20\\d\\d")) {
+                    Toast.makeText(a, "Sai kỳ tháng", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String[] p = s.split("/");
+                nhap(a, Integer.parseInt(p[0]), Integer.parseInt(p[1]),
+                        chonTo.getSelectedItemPosition() == 0 ? null : (String) chonTo.getSelectedItem());
+            } }).show();
+    }
+
+    private static void nhap(final Activity a, final int thang, final int nam, String to) {
+        final String khoa = String.format(Locale.US, "rating_%d_%02d", nam, thang);
+        final List<Nguoi> ds = new ArrayList<>();
+        LinearLayout l = new LinearLayout(a);
+        l.setOrientation(LinearLayout.VERTICAL);
+        final Spinner chung = oChon(a, LOAI);
+        l.addView(chung);
+        Button dat = new Button(a);
+        dat.setText("Đặt loại này cho người được đánh dấu (không đánh dấu: tất cả)");
+        l.addView(dat);
+        final EditText tenTo = new EditText(a);
+        tenTo.setHint("Tên tổ, đội để gán cho người được đánh dấu");
+        l.addView(tenTo);
+        for (Nguoi n : doc(a)) {
+            if (to != null && !to.equals(n.d.optString("to_doi"))) continue;
+            try {
+                Method f = a.getClass().getDeclaredMethod("monthRatingSymbol", JSONObject.class, int.class, int.class);
+                f.setAccessible(true);
+                n.cu = (String) f.invoke(a, n.d, nam, thang);
+            } catch (ReflectiveOperationException e) { NhacKyLuat.ghiLoi(e); n.cu = n.d.optString(khoa); }
+            n.cd = "CĐ".equals(n.cu);
+            n.chon = new CheckBox(a);
+            n.chon.setText(n.d.optString("ho_ten") + " - " + n.d.optString("shspn") + (n.cd ? " (chưa đủ ngày)" : ""));
+            n.loai = oChon(a, LOAI);
+            n.loai.setSelection(Math.max(0, Arrays.asList(LOAI).indexOf(n.cu)));
+            n.loai.setEnabled(!n.cd);
+            l.addView(n.chon);
+            l.addView(n.loai);
+            ds.add(n);
+        }
+        dat.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            boolean co = false;
+            for (Nguoi n : ds) co |= n.chon.isChecked();
+            for (Nguoi n : ds)
+                if (!n.cd && (!co || n.chon.isChecked())) n.loai.setSelection(chung.getSelectedItemPosition());
+        }});
+        ScrollView cuon = new ScrollView(a);
+        cuon.addView(l);
+        new AlertDialog.Builder(a).setTitle("Tháng " + thang + "/" + nam + " (" + ds.size() + " người)").setView(cuon)
+            .setCancelable(false).setNegativeButton("Hủy", null)
+            .setPositiveButton("Lưu", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                luu(a, ds, khoa, tenTo.getText().toString().trim());
+            } }).show();
+    }
+
+    private static void luu(Context c, List<Nguoi> ds, String khoa, String tenTo) {
+        int so = 0;
+        try (SQLiteDatabase db = mo(c, SQLiteDatabase.OPEN_READWRITE)) {
+            db.beginTransaction();
+            try {
+                for (Nguoi n : ds) {
+                    boolean doi = false;
+                    int i = n.loai.getSelectedItemPosition();
+                    // "—" không xóa kết quả đã có
+                    if (!n.cd && i > 0 && !LOAI[i].equals(n.cu)) { n.d.put(khoa, LOAI[i]); doi = true; }
+                    if (!tenTo.isEmpty() && n.chon.isChecked()) { n.d.put("to_doi", tenTo); doi = true; }
+                    if (!doi) continue;
+                    ContentValues v = new ContentValues();
+                    v.put("data_json", n.d.toString());
+                    so += db.update("inmates", v, "id=?", new String[]{n.id});
+                }
+                db.setTransactionSuccessful();
+            } finally { db.endTransaction(); }
+            Toast.makeText(c, "Đã lưu " + so + " hồ sơ", Toast.LENGTH_LONG).show();
+        } catch (android.database.SQLException | JSONException e) {
+            Toast.makeText(c, "Chưa lưu được, không hồ sơ nào thay đổi", Toast.LENGTH_LONG).show();
+        }
+    }
+}
