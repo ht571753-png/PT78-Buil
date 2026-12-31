@@ -143,6 +143,13 @@ public final class BoCuc {
                 "Kiểm tra lỗi hồ sơ", "Tính mốc thời gian án");
 
         cho = nhom(cot, cho, dau, "HỆ THỐNG", ds, "ĐỔI MÃ PIN");
+        Button tb = new Button(a);
+        tb.setText("Thử thông báo");
+        tb.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            ThongBao.xinQuyen(a);
+            ThongBao.bao(a, true);
+        }});
+        cot.addView(tb, cho++, new LinearLayout.LayoutParams(-1, -2));
         if (ma != null && kp != null) {
             Button b = new Button(a);
             b.setText("Sao lưu / Khôi phục");

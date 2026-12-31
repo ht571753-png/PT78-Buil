@@ -17,6 +17,8 @@ public final class NhacKyLuat {
     public static void khoiDong(final Activity a) {
         ungDung = a.getApplicationContext();
         BoCuc.gan(a);
+        ThongBao.datLich(a.getApplicationContext());
+        ThongBao.xinQuyen(a);
         a.getWindow().getDecorView().post(new Runnable() { public void run() {
             nhapLai(a);
             if (doc(a).length() > 0) ghiHoSo(a);
@@ -221,7 +223,7 @@ public final class NhacKyLuat {
     private static String chu(Date d) { return new SimpleDateFormat("dd/MM/yyyy", Locale.US).format(d); }
 
     /** Mỗi người một dòng: {nội dung, vị trí bản ghi mới nhất}. */
-    private static List<Object[]> dong(Context c, boolean chiDenHan) {
+    static List<Object[]> dong(Context c, boolean chiDenHan) {
         JSONArray a = doc(c);
         Set<Date> le = new HashSet<>();
         for (String s : kho(c).getString("le", "").split("[,; ]+")) if (ngay(s) != null) le.add(ngay(s));

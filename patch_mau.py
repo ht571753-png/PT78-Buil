@@ -103,3 +103,19 @@ s += """
 .end method
 """ % sg
 open(ma[0], "w", encoding="utf-8").write(s)
+
+# Khai bao bo nhan thong bao hang ngay
+mf = os.path.join(app, "AndroidManifest.xml")
+t = open(mf, encoding="utf-8").read()
+quyen = "".join('<uses-permission android:name="android.permission.%s"/>\n    ' % q
+                for q in ("POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED") if "android.permission.%s\"" % q not in t)
+nhan = """<receiver android:name="vn.pt78.offline.pro.ThongBao" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+    """
+assert t.count("</application>") == 1 and t.count("<application") == 1, "khong sua duoc manifest"
+t = t.replace("<application", quyen + "<application", 1).replace("</application>", nhan + "</application>")
+open(mf, "w", encoding="utf-8").write(t)
