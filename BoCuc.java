@@ -122,6 +122,10 @@ public final class BoCuc {
         cho = nhom(cot, cho, dau, "HỒ SƠ", ds, "THÊM HỒ SƠ MỚI", "NHẬP TỪ FILE WORD / EXCEL", "QUẢN LÝ DANH SÁCH");
 
         cho = nhom(cot, cho, dau, "THEO DÕI HẰNG NGÀY", ds, "Nhắc việc & cảnh báo", "SÀNG LỌC GIẢM ÁN & TTCTH");
+        Button lich = new Button(a);
+        lich.setText("Lịch công việc");
+        lich.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { LichCongViec.mo(a); } });
+        cot.addView(lich, cho++, new LinearLayout.LayoutParams(-1, -2));
         Button kl = new Button(a);
         kl.setText("Kỷ luật & tiến bộ");
         kl.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {

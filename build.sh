@@ -5,7 +5,7 @@ set -e
 apktool d -f "$1" -o app
 python3 patch_mau.py app
 mkdir -p cls dex
-javac -encoding utf-8 --release 8 -cp "$ANDROID_JAR" -d cls XuatMau.java XuatPhieu.java HanThuThach.java NhacKyLuat.java LuatGiamAn.java XetGiamAn.java BoCuc.java
+javac -encoding utf-8 --release 8 -cp "$ANDROID_JAR" -d cls XuatMau.java XuatPhieu.java HanThuThach.java NhacKyLuat.java LuatGiamAn.java XetGiamAn.java BoCuc.java LichCongViec.java
 d8 --min-api 24 --lib "$ANDROID_JAR" --output dex cls/vn/pt78/offline/pro/*.class
 apktool b app -o chua-ky.apk
 cp dex/classes.dex classes4.dex
