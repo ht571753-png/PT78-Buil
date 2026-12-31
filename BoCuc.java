@@ -128,9 +128,13 @@ public final class BoCuc {
         lich.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { LichCongViec.mo(a); } });
         cot.addView(lich, cho++, new LinearLayout.LayoutParams(-1, -2));
         Button xl = new Button(a);
-        xl.setText("Xếp loại theo tổ");
+        xl.setText("Xếp loại tháng theo tổ");
         xl.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { XepLoaiTo.mo(a); } });
         cot.addView(xl, cho++, new LinearLayout.LayoutParams(-1, -2));
+        Button xq = new Button(a);
+        xq.setText("Xếp loại quý theo tổ");
+        xq.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { XepLoaiTo.moQuy(a); } });
+        cot.addView(xq, cho++, new LinearLayout.LayoutParams(-1, -2));
         Button kl = new Button(a);
         kl.setText("Kỷ luật & tiến bộ");
         kl.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {

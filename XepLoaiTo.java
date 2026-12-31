@@ -13,7 +13,7 @@ import org.json.*;
 /** Xếp loại tháng cho cả tổ; ghi vào khóa rating_yyyy_MM như màn hình hồ sơ. */
 public final class XepLoaiTo {
     private static final String[] LOAI = {"—", "T", "Kh", "TB", "K"};
-    private static final class Nguoi { String id, cu = ""; JSONObject d; CheckBox chon; Spinner loai; boolean cd; }
+    private static final class Nguoi { String id, cu = ""; JSONObject d; CheckBox chon; Spinner loai; boolean cd, thieu; }
 
     private static SQLiteDatabase mo(Context c, int che) {
         return SQLiteDatabase.openDatabase(c.getDatabasePath("pt78_offline.db").getPath(), null, che);
@@ -37,6 +37,45 @@ public final class XepLoaiTo {
         Spinner s = new Spinner(c);
         s.setAdapter(new ArrayAdapter<>(c, android.R.layout.simple_spinner_dropdown_item, m));
         return s;
+    }
+
+    private static String goi(Activity a, String ten, Class<?> kieuNam, Object d, Object nam, int ky) {
+        try {
+            Method f = a.getClass().getDeclaredMethod(ten, JSONObject.class, kieuNam, int.class);
+            f.setAccessible(true);
+            return (String) f.invoke(a, d, nam, ky);
+        } catch (ReflectiveOperationException e) { NhacKyLuat.ghiLoi(e); return ""; }
+    }
+
+    /** Xếp loại quý: quý I gồm tháng 12 năm trước, tháng 1 và 2. */
+    static void moQuy(final Activity a) {
+        Calendar c = new GregorianCalendar();
+        int thang = c.get(Calendar.MONTH) + 1;
+        int nam = c.get(Calendar.YEAR) + (thang == 12 ? 1 : 0);
+        int quy = thang == 12 || thang <= 2 ? 1 : thang / 3 + 1;
+        boolean cuoiQuy = thang % 3 == 2 && c.get(Calendar.DAY_OF_MONTH) == c.getActualMaximum(Calendar.DAY_OF_MONTH);
+        if (!cuoiQuy && --quy == 0) { quy = 4; nam--; }
+        LinearLayout l = new LinearLayout(a);
+        l.setOrientation(LinearLayout.VERTICAL);
+        final EditText ky = new EditText(a);
+        ky.setText(quy + "/" + nam);
+        l.addView(ky);
+        Set<String> to = new TreeSet<>();
+        for (Nguoi n : doc(a)) if (!n.d.optString("to_doi").isEmpty()) to.add(n.d.optString("to_doi"));
+        List<String> m = new ArrayList<>(to);
+        m.add(0, "Tất cả");
+        final Spinner chonTo = oChon(a, m.toArray(new String[0]));
+        l.addView(chonTo);
+        new AlertDialog.Builder(a).setTitle("Kỳ quý (quý/năm) và tổ, đội").setView(l).setNegativeButton("Hủy", null)
+            .setPositiveButton("Tiếp", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                String s = ky.getText().toString().trim();
+                if (!s.matches("[1-4]/20\\d\\d")) {
+                    Toast.makeText(a, "Sai kỳ quý, ví dụ 4/2026", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                nhap(a, s.charAt(0) - '0', Integer.parseInt(s.substring(2)),
+                        chonTo.getSelectedItemPosition() == 0 ? null : (String) chonTo.getSelectedItem(), true);
+            } }).show();
     }
 
     static void mo(final Activity a) {
@@ -63,12 +102,13 @@ public final class XepLoaiTo {
                 }
                 String[] p = s.split("/");
                 nhap(a, Integer.parseInt(p[0]), Integer.parseInt(p[1]),
-                        chonTo.getSelectedItemPosition() == 0 ? null : (String) chonTo.getSelectedItem());
+                        chonTo.getSelectedItemPosition() == 0 ? null : (String) chonTo.getSelectedItem(), false);
             } }).show();
     }
 
-    private static void nhap(final Activity a, final int thang, final int nam, String to) {
-        final String khoa = String.format(Locale.US, "rating_%d_%02d", nam, thang);
+    private static void nhap(final Activity a, final int thang, final int nam, String to, boolean quy) {
+        // Khi xếp loại quý, biến thang là số quý
+        final String khoa = quy ? "rating_q_" + nam + "_Q" + thang : String.format(Locale.US, "rating_%d_%02d", nam, thang);
         final List<Nguoi> ds = new ArrayList<>();
         LinearLayout l = new LinearLayout(a);
         l.setOrientation(LinearLayout.VERTICAL);
@@ -82,16 +122,28 @@ public final class XepLoaiTo {
         l.addView(tenTo);
         for (Nguoi n : doc(a)) {
             if (to != null && !to.equals(n.d.optString("to_doi"))) continue;
-            try {
-                Method f = a.getClass().getDeclaredMethod("monthRatingSymbol", JSONObject.class, int.class, int.class);
-                f.setAccessible(true);
-                n.cu = (String) f.invoke(a, n.d, nam, thang);
-            } catch (ReflectiveOperationException e) { NhacKyLuat.ghiLoi(e); n.cu = n.d.optString(khoa); }
-            n.cd = "CĐ".equals(n.cu);
+            String goiY, thangTrongQuy = "";
+            if (quy) {
+                int co = 0;
+                for (int k = 0; k < 3; k++) {
+                    int t = thang == 1 && k == 0 ? 12 : (thang - 1) * 3 + k;
+                    String x = goi(a, "monthRatingSymbol", int.class, n.d, t == 12 ? nam - 1 : nam, t);
+                    if (Arrays.asList(LOAI).indexOf(x) > 0) co++;
+                    thangTrongQuy += "  T" + t + ": " + (x.isEmpty() ? "—" : x);
+                }
+                n.cu = n.d.optString(khoa);
+                n.thieu = co < 2 && n.cu.isEmpty();
+                goiY = n.thieu ? "" : goi(a, "quarterRatingSymbol", String.class, n.d, String.valueOf(nam), thang);
+                if (n.thieu) thangTrongQuy += " (dưới 2 tháng)";
+            } else {
+                n.cu = goiY = goi(a, "monthRatingSymbol", int.class, n.d, nam, thang);
+                n.cd = "CĐ".equals(n.cu);
+            }
             n.chon = new CheckBox(a);
-            n.chon.setText(n.d.optString("ho_ten") + " - " + n.d.optString("shspn") + (n.cd ? " (chưa đủ ngày)" : ""));
+            n.chon.setText(n.d.optString("ho_ten") + " - " + n.d.optString("shspn") + (n.cd ? " (chưa đủ ngày)" : "")
+                    + (quy ? "\n" + thangTrongQuy : ""));
             n.loai = oChon(a, LOAI);
-            n.loai.setSelection(Math.max(0, Arrays.asList(LOAI).indexOf(n.cu)));
+            n.loai.setSelection(Math.max(0, Arrays.asList(LOAI).indexOf(goiY)));
             n.loai.setEnabled(!n.cd);
             l.addView(n.chon);
             l.addView(n.loai);
@@ -101,11 +153,11 @@ public final class XepLoaiTo {
             boolean co = false;
             for (Nguoi n : ds) co |= n.chon.isChecked();
             for (Nguoi n : ds)
-                if (!n.cd && (!co || n.chon.isChecked())) n.loai.setSelection(chung.getSelectedItemPosition());
+                if (!n.cd && (co ? n.chon.isChecked() : !n.thieu)) n.loai.setSelection(chung.getSelectedItemPosition());
         }});
         ScrollView cuon = new ScrollView(a);
         cuon.addView(l);
-        new AlertDialog.Builder(a).setTitle("Tháng " + thang + "/" + nam + " (" + ds.size() + " người)").setView(cuon)
+        new AlertDialog.Builder(a).setTitle((quy ? "Quý " : "Tháng ") + thang + "/" + nam + " (" + ds.size() + " người)").setView(cuon)
             .setCancelable(false).setNegativeButton("Hủy", null)
             .setPositiveButton("Lưu", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                 luu(a, ds, khoa, tenTo.getText().toString().trim());
