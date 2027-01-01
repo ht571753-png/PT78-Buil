@@ -135,6 +135,10 @@ public final class BoCuc {
         xq.setText("Xếp loại quý theo tổ");
         xq.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { XepLoaiTo.moQuy(a); } });
         cot.addView(xq, cho++, new LinearLayout.LayoutParams(-1, -2));
+        Button xc = new Button(a);
+        xc.setText("Nhập xếp loại cũ");
+        xc.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { XepLoaiTo.moCu(a); } });
+        cot.addView(xc, cho++, new LinearLayout.LayoutParams(-1, -2));
         Button kl = new Button(a);
         kl.setText("Kỷ luật & tiến bộ");
         kl.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {

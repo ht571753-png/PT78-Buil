@@ -78,6 +78,96 @@ public final class XepLoaiTo {
             } }).show();
     }
 
+    /** Nhập lại xếp loại tháng cũ cho một người, từ tháng đến trại. */
+    static void moCu(final Activity a) {
+        final List<Nguoi> ds = doc(a);
+        final List<String> ten = new ArrayList<>();
+        for (Nguoi n : ds) ten.add(n.d.optString("ho_ten") + " - " + n.d.optString("shspn"));
+        final AutoCompleteTextView o = new AutoCompleteTextView(a);
+        o.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_dropdown_item_1line, ten));
+        o.setThreshold(1);
+        o.setHint("Gõ tên rồi chọn trong gợi ý");
+        new AlertDialog.Builder(a).setTitle("Nhập xếp loại cũ").setView(o).setNegativeButton("Hủy", null)
+            .setPositiveButton("Tiếp", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                int i = ten.indexOf(o.getText().toString());
+                if (i < 0) Toast.makeText(a, "Hãy chọn đúng tên trong gợi ý", Toast.LENGTH_LONG).show();
+                else chonTuThang(a, ds.get(i));
+            } }).show();
+    }
+
+    private static void chonTuThang(final Activity a, final Nguoi n) {
+        final EditText tu = new EditText(a);
+        tu.setHint("MM/yyyy");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d{1,2}/(\\d{1,2}/20\\d\\d)")
+                .matcher(n.d.optString("ngay_den_trai").trim());
+        if (m.matches()) tu.setText(m.group(1));
+        new AlertDialog.Builder(a).setTitle("Nhập từ tháng (theo ngày đến trại)").setView(tu).setNegativeButton("Hủy", null)
+            .setPositiveButton("Tiếp", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                String s = tu.getText().toString().trim();
+                if (!s.matches("(0?[1-9]|1[0-2])/20\\d\\d")) {
+                    Toast.makeText(a, "Sai tháng, ví dụ 03/2025", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String[] p = s.split("/");
+                cacThang(a, n, Integer.parseInt(p[0]), Integer.parseInt(p[1]));
+            } }).show();
+    }
+
+    private static void cacThang(final Activity a, final Nguoi n, int thang, int nam) {
+        LinearLayout l = new LinearLayout(a);
+        l.setOrientation(LinearLayout.VERTICAL);
+        final Spinner chung = oChon(a, LOAI);
+        l.addView(chung);
+        Button dat = new Button(a);
+        dat.setText("Đặt loại này cho các tháng còn trống");
+        l.addView(dat);
+        final Map<String, Spinner> o = new LinkedHashMap<>();
+        final Map<String, String> cu = new HashMap<>();
+        Calendar nay = new GregorianCalendar();
+        int cuoi = nay.get(Calendar.YEAR) * 12 + nay.get(Calendar.MONTH);
+        for (int k = nam * 12 + thang - 1; k <= cuoi; k++) {
+            int y = k / 12, t = k % 12 + 1;
+            String khoa = String.format(Locale.US, "rating_%d_%02d", y, t);
+            String x = goi(a, "monthRatingSymbol", int.class, n.d, y, t);
+            TextView nhan = new TextView(a);
+            nhan.setText("Tháng " + t + "/" + y + ("CĐ".equals(x) ? " (chưa đủ ngày)" : ""));
+            Spinner sp = oChon(a, LOAI);
+            sp.setSelection(Math.max(0, Arrays.asList(LOAI).indexOf(x)));
+            sp.setEnabled(!"CĐ".equals(x));
+            l.addView(nhan);
+            l.addView(sp);
+            o.put(khoa, sp);
+            cu.put(khoa, x);
+        }
+        dat.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            for (Spinner sp : o.values())
+                if (sp.isEnabled() && sp.getSelectedItemPosition() == 0) sp.setSelection(chung.getSelectedItemPosition());
+        }});
+        ScrollView cuon = new ScrollView(a);
+        cuon.addView(l);
+        new AlertDialog.Builder(a).setTitle(n.d.optString("ho_ten")).setView(cuon).setCancelable(false)
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Lưu", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                try (SQLiteDatabase db = mo(a, SQLiteDatabase.OPEN_READWRITE)) {
+                    int so = 0;
+                    for (Map.Entry<String, Spinner> e : o.entrySet()) {
+                        int i = e.getValue().getSelectedItemPosition();
+                        if (!e.getValue().isEnabled() || i == 0 || LOAI[i].equals(cu.get(e.getKey()))) continue;
+                        n.d.put(e.getKey(), LOAI[i]);
+                        so++;
+                    }
+                    if (so > 0) {
+                        ContentValues v = new ContentValues();
+                        v.put("data_json", n.d.toString());
+                        if (db.update("inmates", v, "id=?", new String[]{n.id}) != 1) so = 0;
+                    }
+                    Toast.makeText(a, "Đã lưu " + so + " tháng", Toast.LENGTH_LONG).show();
+                } catch (android.database.SQLException | JSONException e) {
+                    Toast.makeText(a, "Chưa lưu được", Toast.LENGTH_LONG).show();
+                }
+            } }).show();
+    }
+
     static void mo(final Activity a) {
         LinearLayout l = new LinearLayout(a);
         l.setOrientation(LinearLayout.VERTICAL);
