@@ -140,15 +140,18 @@ public final class XuatDanhSach {
                 if (k == 0) {
                     dangIn = w;
                     ((PrintManager) a.getSystemService(Context.PRINT_SERVICE)).print("PT78", w.createPrintDocumentAdapter("PT78"), null);
-                } else if (k == 1) luu(a, "PT78-danhsach.doc", "application/msword", noiDung);
-                else luu(a, "PT78-danhsach.csv", "text/csv", csv(r));
+                } else try {
+                    if (k == 1) luu(a, "PT78-danhsach.docx",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", MauWord.bang(td, r));
+                    else luu(a, "PT78-danhsach.csv", "text/csv", csv(r).getBytes("UTF-8"));
+                } catch (IOException e) { Toast.makeText(a, "Chưa tạo được tệp", Toast.LENGTH_LONG).show(); }
             }});
             l.addView(b);
         }
         l.addView(w, new LinearLayout.LayoutParams(-1, 900));
         new AlertDialog.Builder(a).setTitle((r.size() - 1) + " người").setView(l).setPositiveButton("Đóng", null).show();
     }
-    private static void luu(final Activity a, final String ten, final String loai, final String noiDung) {
+    private static void luu(final Activity a, final String ten, final String loai, final byte[] noiDung) {
         new AlertDialog.Builder(a).setMessage("Tệp xuất ra KHÔNG mã hóa. Chỉ lưu khi được phép, dùng xong hãy xóa.")
             .setNegativeButton("Hủy", null)
             .setPositiveButton("Lưu", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
@@ -167,7 +170,7 @@ public final class XuatDanhSach {
                         noi = f.getPath();
                         ra = new FileOutputStream(f);
                     }
-                    try (OutputStream o = ra) { o.write(noiDung.getBytes("UTF-8")); }
+                    try (OutputStream o = ra) { o.write(noiDung); }
                     Toast.makeText(a, "Đã lưu vào " + noi, Toast.LENGTH_LONG).show();
                 } catch (IOException e) {
                     Toast.makeText(a, "Chưa lưu được: " + e.getMessage(), Toast.LENGTH_LONG).show();

@@ -71,6 +71,49 @@ public final class MauWord {
         }
         return s.append(xml.substring(b)).toString();
     }
+    /** Tạo tệp .docx khổ A4 ngang gồm tiêu đề và bảng; dòng đầu là tên cột. */
+    public static byte[] bang(String tieuDe, List<String[]> r) throws IOException {
+        StringBuilder s = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                + "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>");
+        s.append("<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr>").append(chay(tieuDe, true)).append("</w:p>");
+        s.append("<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>");
+        for (String c : new String[]{"top", "left", "bottom", "right", "insideH", "insideV"})
+            s.append("<w:").append(c).append(" w:val=\"single\" w:sz=\"4\"/>");
+        s.append("</w:tblBorders></w:tblPr><w:tblGrid>");
+        for (int i = 0; i < r.get(0).length; i++) s.append("<w:gridCol w:w=\"").append(15000 / r.get(0).length).append("\"/>");
+        s.append("</w:tblGrid>");
+        for (int i = 0; i < r.size(); i++) {
+            s.append("<w:tr>");
+            for (String v : r.get(i)) s.append("<w:tc><w:p>").append(chay(v, i == 0)).append("</w:p></w:tc>");
+            s.append("</w:tr>");
+        }
+        s.append("</w:tbl><w:p/><w:sectPr><w:pgSz w:w=\"16838\" w:h=\"11906\" w:orient=\"landscape\"/>"
+                + "<w:pgMar w:top=\"850\" w:right=\"850\" w:bottom=\"850\" w:left=\"850\"/></w:sectPr></w:body></w:document>");
+        String dau = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
+        String[][] tep = {
+            {"[Content_Types].xml", dau + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                + "<Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" "
+                + "ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/></Types>"},
+            {"_rels/.rels", dau + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" "
+                + "Target=\"word/document.xml\"/></Relationships>"},
+            {"word/document.xml", s.toString()}};
+        ByteArrayOutputStream ra = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(ra)) {
+            for (String[] t : tep) {
+                z.putNextEntry(new ZipEntry(t[0]));
+                z.write(t[1].getBytes("UTF-8"));
+            }
+        }
+        return ra.toByteArray();
+    }
+    private static String chay(String v, boolean dam) {
+        // Bỏ ký tự điều khiển vì XML không cho phép
+        String sach = an(v.replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]", ""));
+        return "<w:r><w:rPr>" + (dam ? "<w:b/>" : "") + "<w:sz w:val=\"22\"/></w:rPr><w:t xml:space=\"preserve\">"
+                + sach.replace("\n", "</w:t><w:br/><w:t xml:space=\"preserve\">") + "</w:t></w:r>";
+    }
     public static byte[] tao(InputStream mau, List<Map<String, String>> ds) throws IOException {
         ByteArrayOutputStream ra = new ByteArrayOutputStream();
         boolean co = false;
