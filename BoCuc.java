@@ -151,6 +151,17 @@ public final class BoCuc {
         cho = nhom(cot, cho, dau, "TRA CỨU, BÁO CÁO", ds, "Thư viện pháp luật", "Thống kê & xuất CSV",
                 "Kiểm tra lỗi hồ sơ", "Tính mốc thời gian án");
 
+        Button xd = new Button(a);
+        xd.setText("Xem & xuất danh sách");
+        xd.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { XuatDanhSach.mo(a); } });
+        cot.addView(xd, cho++, new LinearLayout.LayoutParams(-1, -2));
+        Button mb = new Button(a);
+        mb.setText("In theo biểu mẫu");
+        mb.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            a.startActivity(new android.content.Intent(a, MauBieu.class));
+        }});
+        cot.addView(mb, cho++, new LinearLayout.LayoutParams(-1, -2));
+
         cho = nhom(cot, cho, dau, "HỆ THỐNG", ds, "ĐỔI MÃ PIN");
         Button ls = new Button(a);
         ls.setText("Lịch sử chỉnh sửa");
