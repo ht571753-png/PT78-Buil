@@ -116,6 +116,7 @@ nhan = """<receiver android:name="vn.pt78.offline.pro.ThongBao" android:exported
             </intent-filter>
         </receiver>
     """
+nhan += '<activity android:name="vn.pt78.offline.pro.MauBieu" android:exported="false"/>\n    '
 assert t.count("</application>") == 1 and t.count("<application") == 1, "khong sua duoc manifest"
 t = t.replace("<application", quyen + "<application", 1).replace("</application>", nhan + "</application>")
 open(mf, "w", encoding="utf-8").write(t)
