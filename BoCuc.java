@@ -12,6 +12,12 @@ public final class BoCuc {
 
     static void gan(final Activity a) {
         final View goc = a.getWindow().getDecorView();
+        // Quay lại từ màn hình đọc phiếu: chỉ mở biểu mẫu khi đang ở trang chủ (đã mở khóa)
+        goc.getViewTreeObserver().addOnWindowFocusChangeListener(new ViewTreeObserver.OnWindowFocusChangeListener() {
+            public void onWindowFocusChanged(boolean co) {
+                if (co) goc.post(new Runnable() { public void run() { dienPhieu(a, goc); } });
+            }
+        });
         goc.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
             public void onGlobalLayout() {
                 goc.post(new Runnable() { public void run() { xep(a, goc); } });
@@ -67,6 +73,24 @@ public final class BoCuc {
                 } }).show();
         }});
     }
+    private static void dienPhieu(Activity a, View goc) {
+        if (NhapPhieu.cho == null || goc.findViewWithTag("pt78bc") == null) return;
+        org.json.JSONObject d = NhapPhieu.cho;
+        String id = NhapPhieu.capNhatId;
+        NhapPhieu.cho = null;
+        try {
+            java.lang.reflect.Method f = a.getClass().getDeclaredMethod("showFormWithPrefilledData", org.json.JSONObject.class, String.class);
+            f.setAccessible(true);
+            f.invoke(a, d, "ĐỌC TỪ PHIẾU");
+            if (id != null) {
+                java.lang.reflect.Field i = a.getClass().getDeclaredField("currentRecordId");
+                i.setAccessible(true);
+                i.set(a, id);
+            }
+        } catch (ReflectiveOperationException e) {
+            Toast.makeText(a, "Không mở được biểu mẫu hồ sơ", Toast.LENGTH_LONG).show();
+        }
+    }
     private static void chu(View v, List<TextView> ra) {
         if (v instanceof TextView) ra.add((TextView) v);
         if (v instanceof ViewGroup)
@@ -121,6 +145,12 @@ public final class BoCuc {
             cho++;
         }
         cho = nhom(cot, cho, dau, "HỒ SƠ", ds, "THÊM HỒ SƠ MỚI", "NHẬP TỪ FILE WORD / EXCEL", "QUẢN LÝ DANH SÁCH");
+        Button dp = new Button(a);
+        dp.setText("Đọc phiếu thông tin (scan Word)");
+        dp.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            a.startActivity(new android.content.Intent(a, NhapPhieu.class));
+        }});
+        cot.addView(dp, cho++, new LinearLayout.LayoutParams(-1, -2));
 
         cho = nhom(cot, cho, dau, "THEO DÕI HẰNG NGÀY", ds, "Nhắc việc & cảnh báo", "SÀNG LỌC GIẢM ÁN & TTCTH");
         Button lich = new Button(a);
