@@ -23,7 +23,7 @@ public final class XuatDanhSach {
         {"shspn", "Số hồ sơ"}, {"ngay_sinh", "Ngày sinh"}, {"que_quan", "Quê quán"}, {"noi_thuong_tru", "Địa chỉ thường trú"},
         {"dan_toc", "Dân tộc"}, {"cccd", "Số CCCD"}, {"to_doi", "Tổ, đội"}, {"toi_danh", "Tội danh"}, {"an_phat", "Án phạt"},
         {"ban_an_so", "Số bản án"}, {"ban_an_ngay", "Ngày bản án"}, {"ban_an_tand", "Tòa án xét xử"},
-        {"ngay_bat", "Ngày bắt"}, {"ngay_den_trai", "Ngày đến trại"}, {"ky_luat", "Kỷ luật"},
+        {"ngay_bat", "Ngày bắt"}, {"@o", "Án đã ở"}, {"@con", "Án còn lại"}, {"@giam", "Án đã giảm"}, {"ngay_den_trai", "Ngày đến trại"}, {"ky_luat", "Kỷ luật"},
         {"@thang", "Xếp loại tháng"}, {"@quy", "Xếp loại quý"}};
     private static WebView dangIn;  // giữ tham chiếu trong lúc in
 
@@ -72,6 +72,50 @@ public final class XuatDanhSach {
             return (String) f.invoke(a, d, nam, ky);
         } catch (ReflectiveOperationException e) { return "Lỗi"; }
     }
+    private static Object goiHoSo(Activity a, String ten, JSONObject d) throws ReflectiveOperationException {
+        Method f = a.getClass().getDeclaredMethod(ten, JSONObject.class);
+        f.setAccessible(true);
+        return f.invoke(a, d);
+    }
+    private static Calendar cong(Date d, int thang) {
+        Calendar c = new GregorianCalendar();
+        c.setTime(d);
+        c.add(Calendar.MONTH, thang);
+        return c;
+    }
+    /** Khoảng cách theo lịch, dạng "2 năm 3 tháng 5 ngày". */
+    static String khoang(Date tu, Date den) {
+        int t = 0;
+        while (!cong(tu, t + 1).getTime().after(den)) t++;
+        long ngay = Math.round((den.getTime() - cong(tu, t).getTimeInMillis()) / 86400000d);
+        return chu(t / 12, t % 12, (int) ngay);
+    }
+    private static String chu(int nam, int thang, int ngay) {
+        String s = (nam > 0 ? nam + " năm " : "") + (thang > 0 ? thang + " tháng " : "") + (ngay > 0 ? ngay + " ngày" : "");
+        return s.isEmpty() ? "0" : s.trim();
+    }
+    /** Án đã ở, còn lại (đã trừ giảm), đã giảm; tính đến hôm nay. */
+    private static String thoiHan(Activity a, String cot, JSONObject d) {
+        try {
+            if (cot.equals("@giam")) {
+                int[] g = (int[]) goiHoSo(a, "reducedYMDFromRecord", d);
+                return chu(g[0], g[1], g[2]);
+            }
+            Calendar c = new GregorianCalendar();
+            Date nay = new GregorianCalendar(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).getTime();
+            Date dau = (Date) goiHoSo(a, "sentenceStartDate", d);
+            if (dau == null) return "Thiếu ngày bắt";
+            if (cot.equals("@o")) {
+                Date het = (Date) goiHoSo(a, "calculateEndDate", d);
+                Date den = het != null && het.before(nay) ? het : nay;
+                return den.before(dau) ? "Kiểm tra ngày bắt" : khoang(dau, den);
+            }
+            if (d.optString("an_phat").toLowerCase(new Locale("vi")).contains("chung thân")) return "Chung thân";
+            Date het = (Date) goiHoSo(a, "calculateEndDate", d);
+            if (het == null) return "Không tính được";
+            return het.after(nay) ? khoang(nay, het) : "Đã hết hạn";
+        } catch (ReflectiveOperationException e) { return "Lỗi"; }
+    }
     private static List<String[]> bang(Activity a, boolean[] chon, String m, String q, String to) {
         String[] tm = m.split("/"), tq = q.split("/");
         List<String[]> r = new ArrayList<>();
@@ -90,6 +134,7 @@ public final class XuatDanhSach {
                     String k = COT[i][0];
                     h.add(k.equals("@thang") ? xepLoai(a, "monthRatingSymbol", int.class, d, Integer.parseInt(tm[1]), Integer.parseInt(tm[0]))
                             : k.equals("@quy") ? xepLoai(a, "quarterRatingSymbol", String.class, d, tq[1], Integer.parseInt(tq[0]))
+                            : k.startsWith("@") ? thoiHan(a, k, d)
                             : d.optString(k));
                 }
                 r.add(h.toArray(new String[0]));
